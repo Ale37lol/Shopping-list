@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shopping List - Complete Management</title>
+    <link rel="stylesheet" href="style/style.css" />
+    <style>
+      /* Simple inline styles for the clean version */
+      .container {
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+
+      .section {
+        background: white;
+        padding: 25px;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        margin-bottom: 30px;
+        border: 1px solid #e0e0e0;
+      }
+
+      .section h2 {
+        color: #2c3e50;
+        margin-bottom: 20px;
+        font-weight: 400;
+        padding-bottom: 10px;
+        border-bottom: 1px solid #eee;
+      }
+
+      .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr auto;
+        gap: 10px;
+        align-items: end;
+      }
+
+      .nav-buttons {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        margin-top: 30px;
+      }
+
+      .nav-buttons a {
+        display: inline-block;
+        padding: 12px 24px;
+        background: #3498db;
+        color: white;
+        text-decoration: none;
+        border-radius: 4px;
+        font-weight: 500;
+        transition: background 0.2s ease;
+      }
+
+      .nav-buttons a:hover {
+        background: #2980b9;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Shopping List - Complete Management</h1>
+
+    <!-- Tabs Navigation -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="openTab('add')">➕ Add</button>
+      <button class="tab-btn" onclick="openTab('remove')">➖ Remove</button>
+      <button class="tab-btn" onclick="openTab('view')">View</button>
+    </div>
+
+    <!-- Add Tab -->
+    <div id="add" class="tab-content active">
+      <h2>Add Item to List</h2>
+      <form id="addForm" class="form-inline">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="item">Item Name</label>
+            <input
+              type="text"
+              id="item"
+              name="item"
+              placeholder="e.g. Milk, Bread, Eggs..."
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="quantity">Quantity</label>
+            <input
+              type="number"
+              id="quantity"
+              name="quantity"
+              min="1"
+              value="1"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="category">Category</label>
+            <select id="category" name="category">
+              <option value="general">General</option>
+              <option value="food">Food</option>
+              <option value="beverages">Beverages</option>
+              <option value="hygiene">Hygiene</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <button type="submit">Add to List</button>
+          </div>
+        </div>
+      </form>
+
+      <div id="addResult" style="margin-top: 20px"></div>
+    </div>
+
+    <!-- Remove Tab -->
+    <div id="remove" class="tab-content">
+      <h2>Remove Item from List</h2>
+      <form id="removeForm" class="form-inline">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="itemToRemove">Item Name to Remove</label>
+            <input
+              type="text"
+              id="itemToRemove"
+              name="item"
+              placeholder="Enter exact name"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <button type="submit" style="background-color: #e74c3c">
+              Remove
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <div id="removeResult" style="margin-top: 20px"></div>
+
+      <div style="margin-top: 30px">
+        <button onclick="clearAllItems()" style="background-color: #c0392b">
+          Clear Entire List
+        </button>
+        <p style="font-size: 0.9rem; color: #666; margin-top: 10px">
+          Warning: Clearing the list will delete all items!
+        </p>
+      </div>
+    </div>
+
+    <!-- View Tab -->
+    <div id="view" class="tab-content">
+      <h2>Current Shopping List</h2>
+      <div style="text-align: right; margin-bottom: 20px">
+        <input
+          type="text"
+          id="searchItems"
+          placeholder="Search in list..."
+          style="width: 300px; padding: 10px"
+        />
+      </div>
+
+      <div id="listContainer">
+        <p>Loading list...</p>
+      </div>
+
+      <div style="margin-top: 20px; text-align: center">
+        <button onclick="loadList()">Refresh List</button>
+        <button onclick="printList()">Print List</button>
+        <button onclick="exportList()">Export List</button>
+      </div>
+    </div>
+
+    <script>
+      // Tab management
+      function openTab(tabName) {
+        // Hide all tab contents
+        const tabContents = document.querySelectorAll(".tab-content");
+        tabContents.forEach((tab) => tab.classList.remove("active"));
+
+        // Remove active class from all tab buttons
+        const tabButtons = document.querySelectorAll(".tab-btn");
+        tabButtons.forEach((btn) => btn.classList.remove("active"));
+
+        // Show current tab and mark button as active
+        document.getElementById(tabName).classList.add("active");
+        event.currentTarget.classList.add("active");
+
+        // If opening view tab, load the list
+        if (tabName === "view") {
+          loadList();
+        }
+      }
+
+      // Load shopping list via AJAX
+      function loadList() {
+        const listContainer = document.getElementById("listContainer");
+        listContainer.innerHTML = "<p>Loading...</p>";
+
+        fetch("View.php?ajax=true")
+          .then((response) => response.text())
+          .then((html) => {
+            listContainer.innerHTML = html;
+            setupSearch();
+          })
+          .catch((error) => {
+            listContainer.innerHTML = '<p class="error">Error loading list</p>';
+          });
+      }
+
+      // Form submission for adding items
+      document
+        .getElementById("addForm")
+        .addEventListener("submit", function (e) {
+          e.preventDefault();
+
+          const formData = new FormData(this);
+          const resultDiv = document.getElementById("addResult");
+
+          fetch("Add.php", {
+            method: "POST",
+            body: formData,
+          })
+            .then((response) => response.text())
+            .then((data) => {
+              resultDiv.innerHTML =
+                '<div class="success message">Item added successfully!</div>';
+              this.reset();
+              setTimeout(() => (resultDiv.innerHTML = ""), 3000);
+            })
+            .catch((error) => {
+              resultDiv.innerHTML =
+                '<div class="error message">Error while adding item</div>';
+            });
+        });
+
+      // Form submission for removing items
+      document
+        .getElementById("removeForm")
+        .addEventListener("submit", function (e) {
+          e.preventDefault();
+
+          const formData = new FormData(this);
+          const resultDiv = document.getElementById("removeResult");
+
+          fetch("Delete.php", {
+            method: "POST",
+            body: formData,
+          })
+            .then((response) => response.text())
+            .then((data) => {
+              resultDiv.innerHTML =
+                '<div class="success message">Item removed successfully!</div>';
+              this.reset();
+              setTimeout(() => (resultDiv.innerHTML = ""), 3000);
+            })
+            .catch((error) => {
+              resultDiv.innerHTML =
+                '<div class="error message">Error while removing item</div>';
+            });
+        });
+
+      // Additional functions
+      function setupSearch() {
+        const searchInput = document.getElementById("searchItems");
+        if (searchInput) {
+          searchInput.addEventListener("input", function () {
+            const searchTerm = this.value.toLowerCase();
+            const rows = document.querySelectorAll("#list tr");
+
+            rows.forEach((row) => {
+              const text = row.textContent.toLowerCase();
+              row.style.display = text.includes(searchTerm) ? "" : "none";
+            });
+          });
+        }
+      }
+
+      function clearAllItems() {
+        if (
+          confirm(
+            "Are you sure you want to clear the entire list? This action cannot be undone.",
+          )
+        ) {
+          // Show loading
+          const clearBtn = event.target;
+          const originalText = clearBtn.textContent;
+          clearBtn.textContent = "Clearing...";
+          clearBtn.disabled = true;
+
+          // Create form data with clear_all flag
+          const formData = new FormData();
+          formData.append("clear_all", "true");
+
+          fetch("Delete.php", {
+            method: "POST",
+            body: formData,
+          })
+            .then((response) => response.json())
+            .then((data) => {
+              if (data.success) {
+                // Show success message
+                alert(data.message);
+
+                // Refresh the list if we're on the view tab
+                if (
+                  document.getElementById("view").classList.contains("active")
+                ) {
+                  loadList();
+                }
+
+                // Also update any list displayed on the page
+                const listContainer = document.getElementById("listContainer");
+                if (listContainer) {
+                  listContainer.innerHTML =
+                    '<div class="empty-state">' +
+                    "<p>The shopping list is empty.</p>" +
+                    "</div>";
+                }
+              } else {
+                alert("Error: " + data.message);
+              }
+            })
+            .finally(() => {
+              // Reset button
+              clearBtn.textContent = originalText;
+              clearBtn.disabled = false;
+            });
+        }
+      }
+
+      function printList() {
+        window.print();
+      }
+
+      function exportList() {
+        alert("Export functionality - To be implemented");
+      }
+
+      // Load list on page load if view tab is active
+      document.addEventListener("DOMContentLoaded", function () {
+        if (document.getElementById("view").classList.contains("active")) {
+          loadList();
+        }
+      });
+    </script>
+  </body>
+</html>
